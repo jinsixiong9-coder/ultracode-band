@@ -1,0 +1,18 @@
+# 编译产物：从 .swift 源码重新编译即可（见 README）
+desktop-widget/ClawdWidget
+tools/svg2png
+
+# 运行时状态（旧位置；现在 hook 和浮窗都用 ~/.claude/ultracode-band/state.json）
+desktop-widget/state.json
+
+# 引擎每次加载 mod 时自动生成的类型文件
+.claude-plugin/types/
+
+# 设计稿草稿（最终版是 hooks/art/roles/sleeper.mjs）
+hooks/art/roles/_draft-*.mjs
+
+# 系统文件
+.DS_Store
+
+# 预览页：由 node dev/preview.mjs / node dev/gallery.mjs 生成
+dev/*.html

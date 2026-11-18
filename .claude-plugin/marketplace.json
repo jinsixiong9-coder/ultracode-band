@@ -1,0 +1,5 @@
+{
+  "name": "ultracode-band",
+  "owner": { "name": "ultracode-band contributors" },
+  "plugins": [{ "name": "ultracode-band", "source": "./" }]
+}
