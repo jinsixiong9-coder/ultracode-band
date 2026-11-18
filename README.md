@@ -5,18 +5,20 @@
 在终端里的 Claude Code 会话中输入：
 
 ```
-/plugin install ultracode-band --marketplace <owner>/<repo>
+/plugin install ultracode-band --marketplace jinsixiong9-coder/ultracode-band
 ```
 
 或者在 shell 里：
 
 ```bash
-claude plugin install ultracode-band --marketplace <owner>/<repo>
+claude plugin install ultracode-band --marketplace jinsixiong9-coder/ultracode-band
 ```
 
-桌面 App 里 `/plugin` 用不了：点输入框旁边的 +，选 Plugins，Add marketplace 填 `<owner>/<repo>`，再 Add plugin。
+桌面 App 里 `/plugin` 用不了：点输入框旁边的 +，选 Plugins，Add marketplace 填 `jinsixiong9-coder/ultracode-band`，再 Add plugin。
 
 装在用户范围后，之后新开的每个会话都会加载它。
+
+这是私有仓库：只有被邀请的 GitHub 账号能安装，而且安装的电脑上要先有 github.com 的 git 凭据（例如先运行 `gh auth login`，再运行 `gh auth setup-git`），安装过程不会弹出登录。
 
 一个 Claude Code 桌面 mod。**Clawd 乐团常驻在侧边和桌面上**，根据当前工作自动切换角色：
 
