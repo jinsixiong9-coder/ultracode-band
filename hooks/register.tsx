@@ -235,16 +235,14 @@ export const register: Register = on => {
     const list = await read($, musicians)
     const playing = list.filter(m => !m.done)
 
-    const roleText = role === 'conductor' ? '指挥'
-      : role === 'keyboardist' ? '键盘手'
-      : role === 'guitarist' ? '吉他手'
-      : role === 'tuner' ? '调音师'
-      : role === 'vocalist' ? '主唱'
-      : '待机'
+    const musician = ROLES.find((r: { name: string }) => r.name === role)
+    const roleText = role === 'conductor' ? '指挥' : musician?.zh ?? '待机'
+    const Svg = e.surface === 'desktop' ? $.ui.resolve(e).Svg : undefined
 
     return (
       <Box flexDirection="column" gap={2} padding={2}>
         <Text bold>Clawd 乐团</Text>
+        {Svg && musician && <Svg source={roleSvg(musician, 'pane')} alt={roleText} width={80} height={64} isInteractive />}
         <Text color="secondary">{roleText} · {playing.length > 0 ? `${playing.length} 位乐手演奏中` : role !== 'idle' ? '独奏中' : '休息中'}</Text>
         {list.length > 0 && (
           <Box flexDirection="column" gap={1} marginTop={2}>

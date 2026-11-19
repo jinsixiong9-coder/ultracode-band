@@ -37,7 +37,7 @@ class DragOverlay: NSView {
 class ClawdViewController: NSViewController {
     var webView: WKWebView!
     var stateURL: URL!
-    var artDir: URL!
+    var rendererURL: URL!
     var timer: Timer?
     var lastState: [String: Any] = [:]
     // 空串而不是 "idle"：首次 updateState() 读到 idle 时也要走一次 loadHTML，
@@ -72,10 +72,10 @@ class ClawdViewController: NSViewController {
         // 状态文件放在固定位置 ~/.claude/ultracode-band/state.json，和 hook 写的是同一个，
         // 不管插件是从开发目录还是安装后的副本运行。
         let exe = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
-        let modDir = exe.deletingLastPathComponent().deletingLastPathComponent()
-        stateURL = FileManager.default.homeDirectoryForCurrentUser
+        rendererURL = exe.deletingLastPathComponent().appendingPathComponent("render-role.mjs")
+        let home = ProcessInfo.processInfo.environment["HOME"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+        stateURL = (home ?? FileManager.default.homeDirectoryForCurrentUser)
             .appendingPathComponent(".claude/ultracode-band/state.json")
-        artDir = modDir.appendingPathComponent("hooks/art")
 
         // 每秒轮询一次状态
         timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -85,11 +85,9 @@ class ClawdViewController: NSViewController {
     }
 
     func updateState() {
-        guard let data = try? Data(contentsOf: stateURL),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            if currentRole.isEmpty { loadHTML(role: "idle", needsInput: false, blockedTask: nil) }
-            return
-        }
+        let state = (try? Data(contentsOf: stateURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        // 首次启动先画待机；遇到未写完的 JSON 则保留上一帧。
+        guard let json = state ?? (currentRole.isEmpty ? [:] : nil) else { return }
 
         let role = json["role"] as? String ?? "idle"
         let needsInput = json["needsInput"] as? Bool ?? false
@@ -101,9 +99,8 @@ class ClawdViewController: NSViewController {
             animateBounce()
         }
 
-        // 只在角色真正变化时重新加载页面，避免每秒闪烁。
-        // 动画每帧前进由 CSS 自己处理（infinite loop），不需要手动刷新。
-        if role != currentRole {
+        if role != currentRole || needsInput != (lastState["needsInput"] as? Bool ?? false)
+            || blockedTask != lastState["blockedTask"] as? String {
             currentRole = role
             loadHTML(role: role, needsInput: needsInput, blockedTask: blockedTask)
         }
@@ -118,29 +115,29 @@ class ClawdViewController: NSViewController {
         // 所有角色都交给 render-role.mjs：它从 hooks/art/roles/ 里取真正的 Clawd 像素画，
         // 只往 stdout 写 SVG。以前演奏角色走的 ../dev/render-role.mjs 路径不存在，
         // 每次都退回成系统 emoji（一架钢琴、一把红吉他），根本看不到 Clawd。
-        let renderPath = artDir.deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("desktop-widget/render-role.mjs").path
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        process.arguments = ["node", renderPath, role]
+        process.arguments = ["node", rendererURL.path, role]
         // 从 Finder / launch.sh 启动时 PATH 里可能没有 node
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:" + (env["PATH"] ?? "")
         process.environment = env
         let pipe = Pipe()
         process.standardOutput = pipe
-        process.standardError = Pipe()
-        try? process.run()
-        process.waitUntilExit()
-
         var svgContent = lastGoodSvg
-        if process.terminationStatus == 0,
-           let data = try? pipe.fileHandleForReading.readToEnd(),
-           let output = String(data: data, encoding: .utf8), output.hasPrefix("<svg") {
-            svgContent = output
-            lastGoodSvg = output
-        } else {
-            FileHandle.standardError.write("render-role.mjs \(role) failed (exit \(process.terminationStatus))\n".data(using: .utf8)!)
+        do {
+            try process.run()
+            // 先读再等，否则超过管道容量的 SVG 会让子进程和主线程互相等待。
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            if process.terminationStatus == 0, let output = String(data: data, encoding: .utf8), output.hasPrefix("<svg") {
+                svgContent = output
+                lastGoodSvg = output
+            } else {
+                fputs("render-role.mjs \(role) failed (exit \(process.terminationStatus))\n", stderr)
+            }
+        } catch {
+            fputs("render-role.mjs \(role): \(error)\n", stderr)
         }
 
         let pulse = needsInput ? "animation: pulse 0.8s ease-in-out infinite;" : ""
@@ -178,7 +175,7 @@ class ClawdViewController: NSViewController {
                     guard let image = image, let tiff = image.tiffRepresentation,
                           let rep = NSBitmapImageRep(data: tiff),
                           let png = rep.representation(using: .png, properties: [:]) else { return }
-                    try? png.write(to: URL(fileURLWithPath: snapPath))
+                    try? png.write(to: URL(fileURLWithPath: snapPath), options: .atomic)
                 }
             }
         }

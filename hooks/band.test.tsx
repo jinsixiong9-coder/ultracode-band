@@ -30,6 +30,7 @@ const engine = (on: any) => {
   on('prompt.submit', (_: any, e: any) => ({ text: e.text }))
   on('agent.spawn', (_: any, e: any) => ({ model: 'opus', agentId: 'agent-' + e.workflow.agentIndex }))
   on('turn.complete', () => ({ text: '' }))
+  on('tool.call', () => ({ result: 'ok', text: 'ok' }))
   on('ui.render', ($: any, e: any) => {
     const { Text } = $.ui.resolve(e)
     return <Text>engine row</Text>
@@ -66,6 +67,22 @@ test('an ultracode prompt shows the pixel banner; a plain one does not', async (
   ui = await $.ui.mount(ABOVE('terminal'))
   expect((await ui.find({ type: 'Text', text: /Ultracode/ }))?.text).toContain('Ultracode')
   await ui.unmount()
+})
+
+test('ordinary Read shows the violinist art and name in the desktop pane without an ultracode banner', async ($, on) => {
+  engine(on)
+  await ($ as any).prompt.submit({ text: 'read this file' })
+  await ($ as any).tool.call({ tool: 'Read', file_path: 'demo.txt' })
+  const pane = await $.ui.mount({ plugin: 'ultracode-band', component: 'Pane', requestId: 'ultracode-band',
+    surface: 'desktop', props: { title: 'Clawd', bodyColumns: 40, bodyRows: 12, isFocused: false } } as any)
+  const svg: any = await pane.find({ type: 'Svg' })
+  expect(svg?.props.alt).toBe('小提琴手')
+  expect(String(svg?.props.source)).toContain('pane-bow')
+  expect((await pane.find({ type: 'Text', text: /小提琴手/ }))?.text).toContain('独奏中')
+  await pane.unmount()
+  const above = await $.ui.mount(ABOVE('desktop'))
+  expect(await above.find({ type: 'Svg' })).toBe(undefined)
+  await above.unmount()
 })
 
 test('workflow agents become keys, drums, tuner; a finished one puts down its instrument', async ($, on) => {

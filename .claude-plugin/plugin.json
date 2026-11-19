@@ -1,1 +1,1 @@
-{ "name": "ultracode-band", "version": "0.1.0", "description": "Ultracode pixel-grid banner with a guitar-playing Clawd, and a Clawd band (keys, drums, tuner, ...) for subagents", "types": "./types/index.d.ts" }
+{ "name": "ultracode-band", "version": "0.1.1", "description": "Ultracode pixel-grid banner with a guitar-playing Clawd, and a Clawd band (keys, drums, tuner, ...) for subagents", "types": "./types/index.d.ts" }

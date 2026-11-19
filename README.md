@@ -5,13 +5,15 @@
 在终端里的 Claude Code 会话中输入：
 
 ```
-/plugin install ultracode-band --marketplace jinsixiong9-coder/ultracode-band
+/plugin marketplace add jinsixiong9-coder/ultracode-band
+/plugin install ultracode-band@ultracode-band
 ```
 
 或者在 shell 里：
 
 ```bash
-claude plugin install ultracode-band --marketplace jinsixiong9-coder/ultracode-band
+claude plugin marketplace add jinsixiong9-coder/ultracode-band
+claude plugin install ultracode-band@ultracode-band
 ```
 
 桌面 App 里 `/plugin` 用不了：点输入框旁边的 +，选 Plugins，Add marketplace 填 `jinsixiong9-coder/ultracode-band`，再 Add plugin。
@@ -59,14 +61,14 @@ claude plugin install ultracode-band --marketplace jinsixiong9-coder/ultracode-b
 - **点击**：跳转到 Claude 应用
 - **遇到阻碍**：弹窗显示任务描述，可复制去 ChatGPT
 
-启动方式（仓库里只有源码，第一次要先编译；需要 Xcode 命令行工具和 Node）：
+在本机仓库根目录或插件安装目录运行（需要 macOS 图形会话、Xcode 命令行工具和 Node）：
 ```bash
-cd desktop-widget
-swiftc -O ClawdWidget.swift -o ClawdWidget
-./ClawdWidget &
+./desktop-widget/launch.sh
 ```
 
-浮窗每秒读一次 `~/.claude/ultracode-band/state.json`（由 hook 写入），用 `render-role.mjs` 把当前角色画成 Clawd 像素画。
+脚本会在首次启动或 Swift 源码更新后重新编译，并替换同一目录正在运行的旧浮窗；重复运行不会再开一个窗口。运行日志在 `~/.claude/ultracode-band/widget.log`。仅安装插件不会启动浮窗。
+
+浮窗每秒读一次 `~/.claude/ultracode-band/state.json`（由 Claude **Code** 会话的 hook 写入），用 `render-role.mjs` 把当前角色画成 Clawd 像素画。普通消息也会触发乐手；`ultracode` 不是浮窗的开关。普通 Claude Chat 不会产生这些 Code 事件。
 
 Clawd 在主会话里随工具切换乐手，这一轮说完就回去睡觉：
 
@@ -83,7 +85,7 @@ Clawd 在主会话里随工具切换乐手，这一轮说完就回去睡觉：
 | 联网、调用 MCP 工具 | DJ |
 | 派出子智能体 / Workflow | 指挥 |
 
-或让 mod 自动启动（在 hooks 里加 session.start 钩子调用 `launch.sh`）。
+如果画面一直待机，先在本机 Claude Code 的新会话里让它读取一个文件。检查状态文件里的 `role` 和 `at` 是否变化：没有变化，检查 `claude plugin list` 中插件是否已启用；有变化但画面不动，从你使用的安装目录重新执行启动脚本并查看浮窗日志。很快的工具调用可能短于一次浮窗轮询。
 
 ### 2. 侧边面板（始终可见）
 在应用内查看 Clawd 当前角色和所有子智能体详情：
@@ -104,3 +106,16 @@ Clawd 在主会话里随工具切换乐手，这一轮说完就回去睡觉：
 - **乐队演奏**：子智能体的 Clawd 图标在 Workflow 行下方排成一排，实时演奏
 
 预览动画：`node dev/preview.mjs`，然后打开 `dev/preview.html` 或 `dev/gallery.html`。
+
+## 项目结构与验证
+
+| 路径 | 职责 |
+| --- | --- |
+| `.claude-plugin/` | 私有 marketplace 与插件清单、版本 |
+| `hooks/hooks.json`、`hooks/register.tsx` | 注册 Claude Code 事件，将提示、工具和子智能体映射为乐手；更新状态并渲染会话 UI |
+| `hooks/art/` | 像素画、各乐手、横幅和舞台的 SVG；插件与浮窗复用同一套素材 |
+| `types/` | 角色、乐手和插件状态的 TypeScript 契约 |
+| `desktop-widget/` | Swift/AppKit 浮窗、Node 角色渲染器和本机启动脚本 |
+| `dev/`、`tools/` | 生成预览、素材检查和转换工具 |
+
+在仓库根目录运行 `claude plugin validate .` 和 `claude plugin test .`。在已登录的 macOS 桌面还能运行 `node --test tests/widget-macos.test.mjs`，验证编译、旧版替换和真实 WebView 画面；测试只操作临时副本，不需要 Claude 账号。
