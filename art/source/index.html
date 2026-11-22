@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clawd · 像素动画</title>
+<link rel="stylesheet" href="./clawd.css">
+<style>
+  :root {
+    --bg: #191919;
+    --panel: #202020;
+    --line: #2c2c2c;
+    --ink: #e8e2da;
+    --muted: #948c83;
+    --accent: #cb7b5d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font: 14px/1.5 "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    -webkit-font-smoothing: antialiased;
+    padding: 40px 28px 64px;
+  }
+  header { max-width: 1080px; margin: 0 auto 28px; }
+  h1 { font-size: 20px; font-weight: 600; letter-spacing: .02em; margin: 0 0 8px; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--muted); margin: 0; }
+  .bar {
+    max-width: 1080px; margin: 0 auto 26px; display: flex; flex-wrap: wrap; gap: 18px;
+    align-items: center; padding: 14px 16px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px;
+  }
+  .bar label { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  .bar input[type="range"] { accent-color: var(--accent); width: 140px; }
+  .bar output { color: var(--ink); min-width: 2ch; }
+  .bar .sep { width: 1px; height: 20px; background: var(--line); }
+  .chip {
+    display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none;
+    color: var(--muted);
+  }
+  .chip input { accent-color: var(--accent); margin: 0; }
+  .grid {
+    max-width: 1080px; margin: 0 auto; display: grid; gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 14px;
+    position: relative; overflow: hidden;
+  }
+  .card::after {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(120% 80% at 50% 0%, rgba(203,123,93,.07), transparent 60%);
+    pointer-events: none;
+  }
+  .stage {
+    display: grid; place-items: center; min-height: 240px;
+    border-radius: 8px; background: #161616; border: 1px solid #242424;
+    padding: 10px;
+  }
+  .stage.light {
+    background: #efe9e2; border-color: #ddd5cb;
+    background-image: linear-gradient(45deg, #e6dfd6 25%, transparent 25%, transparent 75%, #e6dfd6 75%),
+                      linear-gradient(45deg, #e6dfd6 25%, transparent 25%, transparent 75%, #e6dfd6 75%);
+    background-size: 16px 16px; background-position: 0 0, 8px 8px;
+  }
+  .meta { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .meta h2 { font-size: 14px; font-weight: 600; margin: 0; }
+  .meta code { color: var(--muted); font-size: 12px; }
+  .desc { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+  .row-demo {
+    max-width: 1080px; margin: 30px auto 0; padding: 18px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 12px; display: flex; align-items: center; gap: 18px;
+  }
+  .row-demo .bubble {
+    background: #262626; border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 14px; color: var(--ink);
+  }
+  .row-demo .bubble small { display: block; color: var(--muted); margin-top: 2px; }
+  .row-demo clawd-anim { flex: none; margin-left: auto; }
+  footer { max-width: 1080px; margin: 34px auto 0; color: var(--muted); font-size: 12px; }
+  footer code { color: var(--ink); }
+  .paused-note { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>Clawd</span> · 像素动画套装</h1>
+  <p class="sub">四组逐帧动画，72×52 像素，等比像素放大，深色/透明两种版本可直接放进 app。</p>
+</header>
+
+<div class="bar">
+  <label>缩放 <input type="range" id="scale" min="1" max="6" step="1" value="3"><output id="scaleOut">3×</output></label>
+  <span class="sep"></span>
+  <label class="chip"><input type="checkbox" id="paused"> 暂停</label>
+  <label class="chip"><input type="checkbox" id="transparent"> 透明底</label>
+  <label class="chip"><input type="checkbox" id="light"> 浅色背景</label>
+</div>
+
+<main class="grid">
+  <section class="card">
+    <div class="stage"><clawd-anim scene="hot" scale="3" alt="Clawd 很热"></clawd-anim></div>
+    <div class="meta"><h2>好热</h2><code>scene="hot"</code></div>
+    <p class="desc">太阳、上升热浪、扇风的手、汗珠，身体随呼吸慢慢变红。</p>
+  </section>
+  <section class="card">
+    <div class="stage"><clawd-anim scene="code" scale="3" alt="Clawd 在敲代码"></clawd-anim></div>
+    <div class="meta"><h2>敲代码</h2><code>scene="code"</code></div>
+    <p class="desc">掏出笔记本，屏幕上的代码逐行跳动，双手在键盘上交替敲击。</p>
+  </section>
+  <section class="card">
+    <div class="stage"><clawd-anim scene="coffee" scale="3" alt="Clawd 捧着咖啡"></clawd-anim></div>
+    <div class="meta"><h2>喝咖啡</h2><code>scene="coffee"</code></div>
+    <p class="desc">一只手端着马克杯，热气在身侧袅袅上升，偶尔冒出一颗小心心。</p>
+  </section>
+  <section class="card">
+    <div class="stage"><clawd-anim scene="cat" scale="3" alt="Clawd 在月光下摸小猫"></clawd-anim></div>
+    <div class="meta"><h2>月光撸猫</h2><code>scene="cat"</code></div>
+    <p class="desc">月光下的黑色小猫，金色眼睛会眨，尾巴轻摆，Clawd 轻轻摸头。</p>
+  </section>
+</main>
+
+<div class="row-demo">
+  <clawd-anim scene="coffee" scale="2" aria-hidden="true"></clawd-anim>
+  <div class="bubble">Clawd 正在生成你的方案…<small>咖啡还热着</small></div>
+</div>
+
+<footer>
+  用法：<code>&lt;clawd-anim scene="hot" scale="4"&gt;&lt;/clawd-anim&gt;</code> · 引入 <code>clawd.css</code> + <code>clawd.js</code> · GIF 在 <code>../gifs/</code> · 透明雪碧图 <code>../sprites/*-transparent.png</code>
+</footer>
+
+<script src="./clawd.js"></script>
+<script>
+  const root = document.documentElement;
+  const scale = document.getElementById('scale');
+  const out = document.getElementById('scaleOut');
+  const paused = document.getElementById('paused');
+  const transparent = document.getElementById('transparent');
+  const light = document.getElementById('light');
+  const items = () => document.querySelectorAll('clawd-anim, .clawd');
+
+  function sync() {
+    out.textContent = scale.value + '×';
+    items().forEach(el => {
+      el.style.setProperty('--clawd-scale', scale.value);
+      el.dataset.paused = paused.checked ? 'true' : 'false';
+      el.classList.toggle('clawd--transparent', transparent.checked);
+    });
+    document.querySelectorAll('.stage').forEach(s => s.classList.toggle('light', light.checked));
+  }
+  [scale, paused, transparent, light].forEach(el => el.addEventListener('input', sync));
+  sync();
+</script>
+</body>
+</html>

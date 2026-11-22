@@ -4,16 +4,24 @@ tools/svg2png
 
 # 打包产物（./desktop-widget/build-app.sh 生成）
 desktop-widget/build/
+desktop-widget/.clawd-build.*/
+/dist/
 *.app
 
 # 运行时状态（旧位置；现在 hook 和浮窗都用 ~/.claude/ultracode-band/state.json）
 desktop-widget/state.json
+desktop-widget/config.json
+desktop-widget/widget.log
 
 # 引擎每次加载 mod 时自动生成的类型文件
 .claude-plugin/types/
 
 # 设计稿草稿（最终版是 hooks/art/roles/sleeper.mjs）
 hooks/art/roles/_draft-*.mjs
+art/svg/roles/_draft-*.mjs
+/art/source/assets/
+/art/source/contact.png
+/art/source/__pycache__/
 
 # 系统文件
 .DS_Store

@@ -1,0 +1,63 @@
+/* Clawd pixel animations — CSS sprite sheet player
+   Usage: <div class="clawd clawd--hot" style="--clawd-scale: 4"></div>
+   Scenes: hot | code | coffee | cat
+   Each sheet frame is 72x52 art px; --clawd-scale is the pixel size multiplier.
+*/
+
+.clawd {
+  --clawd-scale: 4;
+  --clawd-speed: 1;
+  --clawd-n: 10;
+  --clawd-ms: 110;
+  display: inline-block;
+  width: calc(72px * var(--clawd-scale));
+  height: calc(52px * var(--clawd-scale));
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-size: calc(72 * var(--clawd-n) * var(--clawd-scale) * 1px) auto;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  animation: clawd-play calc(var(--clawd-n) * var(--clawd-ms) * 1ms / var(--clawd-speed)) steps(var(--clawd-n)) infinite;
+}
+
+@keyframes clawd-play {
+  from { background-position-x: 0; }
+  to   { background-position-x: calc(-72 * var(--clawd-n) * var(--clawd-scale) * 1px); }
+}
+
+.clawd--hot {
+  --clawd-n: 10; --clawd-ms: 110;
+  background-image: url("../sprites/clawd-hot.png");
+}
+.clawd--code {
+  --clawd-n: 8; --clawd-ms: 110;
+  background-image: url("../sprites/clawd-code.png");
+}
+.clawd--coffee {
+  --clawd-n: 8; --clawd-ms: 120;
+  background-image: url("../sprites/clawd-coffee.png");
+}
+.clawd--cat {
+  --clawd-n: 12; --clawd-ms: 120;
+  background-image: url("../sprites/clawd-cat.png");
+}
+
+/* transparent sheets — same animations, no baked background */
+.clawd--transparent.clawd--hot    { background-image: url("../sprites/clawd-hot-transparent.png"); }
+.clawd--transparent.clawd--code   { background-image: url("../sprites/clawd-code-transparent.png"); }
+.clawd--transparent.clawd--coffee { background-image: url("../sprites/clawd-coffee-transparent.png"); }
+.clawd--transparent.clawd--cat    { background-image: url("../sprites/clawd-cat-transparent.png"); }
+
+/* static base pose */
+.clawd--static {
+  --clawd-n: 1;
+  animation: none;
+  background-image: url("../sprites/clawd.png");
+}
+.clawd--static.clawd--transparent { background-image: url("../sprites/clawd-transparent.png"); }
+
+/* paused / accessible */
+.clawd[data-paused="true"] { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .clawd:not([data-motion="always"]) { animation: none; }
+}

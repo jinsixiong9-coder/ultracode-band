@@ -1,5 +1,7 @@
 # ultracode-band
 
+桌面挂件的安装、使用、美术素材和测试见[中文说明书](说明书.md)与[依赖说明](deps/README.md)。
+
 ## 安装
 
 在终端里的 Claude Code 会话中输入：
@@ -41,7 +43,6 @@ claude plugin install ultracode-band@ultracode-band
 - **侧边面板**：应用内查看 Clawd 当前状态和所有子智能体详情
 - **任务提示**：清单步骤完成时自动显示进度
 
-#
 ## 场景动画与设置（2026-11-23）
 
 浮窗现在有四组 Clawd 像素动画，按时间和状态自动切换，乐队角色变成可选项：
@@ -60,11 +61,13 @@ claude plugin install ultracode-band@ultracode-band
 
 **遮挡避让**：浮窗被其他窗口盖住且鼠标移入时，会临时变成 25% 透明度并让点击穿透，鼠标离开后按设置延时（默认 1.5s）恢复，不需要辅助功能或屏幕录制权限。
 
-**打包成 App**（双击即可运行，不需要 Xcode）：
+**打包成 App**（需要 Xcode 命令行工具，不需要完整 Xcode）：
 ```bash
-./desktop-widget/build-app.sh
-open desktop-widget/build/ClawdWidget.app
+./scripts/build-all.sh
+open dist/ClawdWidget.app
 ```
+
+仓库不附带已编译的 App；本地构建采用 ad-hoc 签名，未经 Apple 公证。桌面运行仅在 Apple Silicon / macOS 26.6 上验证。
 
 配置保存在 `~/.claude/ultracode-band/config.json`，状态仍由 hook 写入同目录的 `state.json`（新增 `building` 字段）。
 
