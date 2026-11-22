@@ -14,6 +14,8 @@ const musicians = atom({ plugin: 'ultracode-band', key: 'musicians' } as const, 
 const conductorRole = atom({ plugin: 'ultracode-band', key: 'conductorRole' } as const, 'idle' as ConductorRole)
 const needsInput = atom({ plugin: 'ultracode-band', key: 'needsInput' } as const, false)
 const blockedTask = atom({ plugin: 'ultracode-band', key: 'blockedTask' } as const, null as string | null)
+// 浮窗用它切「敲代码」场景：主会话正在跑构建/安装/编译时置 true。
+const building = atom({ plugin: 'ultracode-band', key: 'building' } as const, false)
 
 // 桌面浮窗的状态文件放在固定位置 ~/.claude/ultracode-band/state.json：
 // 不管 hook 从开发目录还是安装后的副本运行，浮窗都读同一个文件。
@@ -26,12 +28,22 @@ const stateFile = async ($: any): Promise<string> => {
 const syncDesktopWidget = async ($: any, role: ConductorRole) => {
   const needs = await read($, needsInput)
   const task = await read($, blockedTask)
+  const isBuilding = await read($, building)
   const file = await stateFile($)
   try {
-    await $.fs.write(file, JSON.stringify({ role, needsInput: needs, blockedTask: task, at: await $.clock.now() }))
+    await $.fs.write(file, JSON.stringify({
+      role, needsInput: needs, blockedTask: task, building: isBuilding, at: await $.clock.now(),
+    }))
   } catch (err) {
     $.ui.log(`ultracode-band: 写 ${file} 失败: ${String(err)}`)
   }
+}
+
+/** 构建状态变了才落盘（角色不变也要让浮窗知道）。 */
+const setBuilding = async ($: any, value: boolean) => {
+  if ((await read($, building)) === value) return
+  await update($, building, () => value)
+  await syncDesktopWidget($, await read($, conductorRole))
 }
 
 /** 换角色并通知浮窗；角色没变就什么都不写。 */
@@ -46,6 +58,27 @@ const setRole = async ($: any, role: ConductorRole) => {
 const TEST_CMD = /\b(test|tests|pytest|jest|vitest|mocha|cargo test|go test|xcodebuild test|swift test)\b/
 const BUILD_CMD = /\b(build|install|compile|npm|pnpm|yarn|bun|cargo|make|gradle|swiftc|xcodebuild|brew|pip)\b/
 const GIT_CMD = /\bgit\b|\bgh\b/
+// 「真的在构建」：按 && || ; | 切开后看每段的第一个程序，避免 `git commit -m "fix build"`、`npm ls` 误判。
+const BUILD_PROGRAMS = new Set([
+  'npm', 'pnpm', 'yarn', 'bun', 'cargo', 'make', 'gradle', './gradlew', 'swift', 'swiftc', 'xcodebuild',
+  'brew', 'pip', 'pip3', 'poetry', 'uv', 'go', 'dotnet', 'cmake', 'ninja', 'tsc', 'vite', 'webpack',
+])
+const BUILD_SUBCOMMANDS = new Set([
+  'install', 'ci', 'add', 'build', 'run', 'compile', 'update', 'upgrade', 'bundle', 'package',
+])
+const isBuildCommand = (cmd: string): boolean => {
+  if (!cmd) return false
+  return cmd.split(/&&|\|\||;|\|/).some(part => {
+    const words = part.trim().split(/\s+/).filter(w => w && !w.includes('='))
+    if (words.length === 0) return false
+    const prog = words[0].replace(/^.*\//, '')
+    if (!BUILD_PROGRAMS.has(prog)) return false
+    const sub = words[1] || ''
+    // npm ls / npm view / cargo metadata 之类不算构建
+    if (['npm', 'pnpm', 'yarn', 'bun'].includes(prog)) return BUILD_SUBCOMMANDS.has(sub)
+    return true
+  })
+}
 const inferRole = (e: any): ConductorRole => {
   const tool: string = e.tool || ''
   if (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit' || tool === 'NotebookEdit') return 'keyboardist'
@@ -137,6 +170,8 @@ export const register: Register = on => {
     if (aid === undefined) {
       const list = await read($, musicians)
       if (list.filter(m => !m.done).length === 0) await setRole($, inferRole(e))
+      // 构建进行中：浮窗显示「敲代码」，结束后由下一个工具或 turn.complete 清掉。
+      await setBuilding($, (e as any).tool === 'Bash' && isBuildCommand((e as any).command || ''))
     }
 
     return next(e)
@@ -178,6 +213,7 @@ export const register: Register = on => {
     // 主会话一轮结束，或最后一个子智能体收工 → 回到睡觉
     const list = await read($, musicians)
     const isMainTurn = agentId === undefined
+    if (isMainTurn) await setBuilding($, false)
     if (list.filter(m => !m.done).length === 0 && (isMainTurn || (await read($, conductorRole)) === 'conductor')) {
       await setRole($, 'idle')
     }

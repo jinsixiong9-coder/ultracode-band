@@ -1,5 +1,9 @@
 #!/bin/bash
 set -euo pipefail
+if (( $# > 1 )) || [[ $# -eq 1 && $1 != --start-closed && $1 != --settings ]]; then
+  echo "用法：$0 [--start-closed | --settings]" >&2
+  exit 2
+fi
 cd -P -- "$(dirname -- "$0")"
 widget="$PWD/ClawdWidget"
 runtime="${HOME:?}/.claude/ultracode-band"
@@ -17,10 +21,16 @@ widget_pids() {
   fi
 }
 
-if [[ ! -x "$widget" || ClawdWidget.swift -nt "$widget" ]]; then
+sources=(main.swift ClawdWidget.swift WidgetShortcut.swift ConfigStore.swift SceneEngine.swift SettingsWindow.swift Avoidance.swift DodgeLogic.swift)
+rebuild=0
+for src in "${sources[@]}"; do
+  [[ -f "$src" ]] || { echo "缺少浮窗源码：$src" >&2; exit 1; }
+  if [[ ! -x "$widget" || "$src" -nt "$widget" ]]; then rebuild=1; fi
+done
+if ((rebuild)); then
   build=$(mktemp -d "$PWD/.clawd-build.XXXXXX")
   trap 'rm -rf -- "$build"' EXIT
-  swiftc -O ClawdWidget.swift -o "$build/ClawdWidget"
+  swiftc -O "${sources[@]}" -o "$build/ClawdWidget"
   # 编译成功才关闭旧版本；替换文件之前用旧 inode 找到正在运行的副本。
   for pid in $(widget_pids); do kill -TERM "$pid" || true; done
   for ((i=0; i<30; i++)); do
@@ -35,8 +45,14 @@ if [[ -n "$(widget_pids)" ]]; then
   echo "桌面浮窗已在运行"
   exit 0
 fi
-nohup "$widget" </dev/null >>"$runtime/widget.log" 2>&1 9>&- &
+nohup "$widget" "$@" </dev/null >>"$runtime/widget.log" 2>&1 9>&- &
 pid=$!
 sleep 0.2
 kill -0 "$pid" 2>/dev/null || { echo "浮窗启动失败，请查看 $runtime/widget.log" >&2; exit 1; }
-echo "桌面浮窗已启动（PID ${pid}）"
+if [[ ${1:-} == --start-closed ]]; then
+  echo "浮窗保持关闭，Fn + F8 开关已启动（PID ${pid}）"
+elif [[ ${1:-} == --settings ]]; then
+  echo "设置窗口已打开（PID ${pid}）"
+else
+  echo "桌面浮窗已启动（PID ${pid}）"
+fi

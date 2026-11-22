@@ -38,6 +38,21 @@ async function waitFor(check, message) {
   assert.fail(message)
 }
 
+test('Fn+F8 closes the window and reopens a fresh window with the latest role', { skip: process.platform !== 'darwin' }, async t => {
+  const home = mkdtempSync(join(tmpdir(), 'band-shortcut-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const exe = join(home, 'desktop-widget', 'test-shortcut')
+  mkdirSync(dirname(exe))
+  cpSync(join(root, 'desktop-widget', 'render-role.mjs'), join(dirname(exe), 'render-role.mjs'))
+  cpSync(join(root, 'hooks', 'art'), join(home, 'hooks', 'art'), { recursive: true })
+  const run = promisify(execFile)
+  await run('swiftc', ['tests/widget-shortcut/main.swift', 'desktop-widget/ClawdWidget.swift', 'desktop-widget/WidgetShortcut.swift',
+    'desktop-widget/ConfigStore.swift', 'desktop-widget/SceneEngine.swift', 'desktop-widget/Avoidance.swift',
+    'desktop-widget/DodgeLogic.swift', '-o', exe],
+  { cwd: root, timeout: 60_000 })
+  await run(exe, [], { env: { ...process.env, HOME: home }, timeout: 20_000 })
+})
+
 test('macOS launcher replaces a stale widget, starts only once and displays the hook state', { skip: process.platform !== 'darwin' }, async t => {
   const home = mkdtempSync(join(tmpdir(), 'band-widget-'))
   const widget = join(home, 'plugin copy', 'desktop-widget'), exe = join(widget, 'ClawdWidget')
@@ -54,7 +69,14 @@ test('macOS launcher replaces a stale widget, starts only once and displays the 
     rmSync(home, { recursive: true, force: true })
   })
   mkdirSync(widget, { recursive: true })
-  for (const f of ['ClawdWidget.swift', 'render-role.mjs', 'launch.sh']) cpSync(join(root, 'desktop-widget', f), join(widget, f))
+  for (const f of ['main.swift', 'ClawdWidget.swift', 'WidgetShortcut.swift', 'ConfigStore.swift', 'SceneEngine.swift',
+    'SettingsWindow.swift', 'Avoidance.swift', 'DodgeLogic.swift', 'render-role.mjs', 'launch.sh']) cpSync(join(root, 'desktop-widget', f), join(widget, f))
+  cpSync(join(root, 'desktop-widget', 'assets'), join(widget, 'assets'), { recursive: true })
+  mkdirSync(join(home, '.claude', 'ultracode-band'), { recursive: true })
+  writeFileSync(join(home, '.claude', 'ultracode-band', 'config.json'), JSON.stringify({
+    version: 1, bandMode: true, cat: { enabled: false }, coffee: { enabled: false },
+    hot: { enabled: false }, code: { enabled: false },
+  }))
   cpSync(join(root, 'hooks', 'art'), join(dirname(widget), 'hooks', 'art'), { recursive: true })
 
   const launches = await Promise.all([launch(), launch()]) // clean install, simultaneous starts

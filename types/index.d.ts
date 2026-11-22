@@ -37,6 +37,7 @@ declare module 'claude-code' {
       conductorRole: ConductorRole
       needsInput: boolean
       blockedTask: string | null
+      building: boolean
       lastPlanStep: number
     }
   }
