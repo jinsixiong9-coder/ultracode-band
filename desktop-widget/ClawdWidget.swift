@@ -10,8 +10,14 @@ final class ClawdWindow: NSWindow {
 }
 
 /// 铺在 WKWebView 之上接鼠标：短按算点击，移动算拖动。
+/// 菜单栏被占满时状态项会被系统藏到刘海下面，右键 Clawd 也能打开同一份菜单。
+final class ClawdMenuHost {
+    static var menu: NSMenu?
+}
+
 final class DragOverlay: NSView {
     var onClick: (() -> Void)?
+    var onRightClick: (() -> Void)?
     private var initialLocation: NSPoint?
     private var initialOrigin: NSPoint?
     private var moved = false
@@ -36,6 +42,10 @@ final class DragOverlay: NSView {
         defer { initialLocation = nil; initialOrigin = nil }
         if !moved { onClick?() }
     }
+
+    override func rightMouseDown(with event: NSEvent) {
+        onRightClick?()
+    }
 }
 
 /// Clawd 四组动画：帧数、帧间隔、画布尺寸。
@@ -44,6 +54,9 @@ struct SpriteState {
     static let artH: CGFloat = 52
     static let frames: [String: (count: Int, ms: Int)] = [
         "hot": (10, 110), "code": (8, 110), "coffee": (8, 120), "cat": (12, 120),
+        "wave": (6, 140), "cheer": (8, 110), "think": (6, 180),
+        "pizza": (8, 130), "burger": (8, 130), "rice": (8, 130),
+        "rub": (6, 120), "sleepy": (8, 200), "idle": (4, 250),
     ]
 }
 
@@ -57,10 +70,15 @@ final class ClawdViewController: NSViewController {
     var sceneResolver = SceneResolver()
     var avoidance: Avoidance?
     var clickUntil: Date?
-    var overrideSceneName: String?
+    var overrideScene: ClawdScene?
     var currentTempC: Double?
     var building = false
     var currentRole = "idle"
+    private(set) var restingScene: ClawdScene = .idle
+    private var claudeRunning = false
+    private var awakeUntil: Date?
+    private var afternoonAwake = false
+    private var lastSlot: RhythmSlot = .free
 
     private var rendererURL: URL!
     private var assetDir: URL!
@@ -93,6 +111,10 @@ final class ClawdViewController: NSViewController {
         overlay = DragOverlay(frame: view.bounds)
         overlay.autoresizingMask = [.width, .height]
         overlay.onClick = { [weak self] in self?.handleClick() }
+        overlay.onRightClick = {
+            guard let menu = ClawdMenuHost.menu else { return }
+            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        }
         view.addSubview(overlay)
 
         let exe = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
@@ -133,11 +155,20 @@ final class ClawdViewController: NSViewController {
         let state = (try? Data(contentsOf: ClawdPaths.stateFile))
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         guard let json = state else { return }
-        let role = json["role"] as? String ?? "idle"
+        var role = json["role"] as? String ?? "idle"
         let needsInput = json["needsInput"] as? Bool ?? false
         let blockedTask = json["blockedTask"] as? String
         let wasNeedsInput = lastState["needsInput"] as? Bool ?? false
-        building = json["building"] as? Bool ?? false
+        var buildingNow = json["building"] as? Bool ?? false
+        // 超过 10 分钟没更新的状态视为空闲，否则睡眠模式永远不会出现。
+        if let at = json["at"] as? Double {
+            let age = Date().timeIntervalSince1970 - at / 1000
+            if age > 600 {
+                role = "idle"
+                buildingNow = false
+            }
+        }
+        building = buildingNow
         currentRole = role
         lastState = json
 
@@ -150,19 +181,38 @@ final class ClawdViewController: NSViewController {
 
     func tick(force: Bool = false) {
         readState()
-        var input = SceneInput(
-            now: Date(), tempC: currentTempC, role: currentRole,
-            building: building, config: ConfigStore.shared.config, clickUntil: clickUntil
-        )
-        // 点击/测试只覆盖一轮：到期即清掉。
-        if let until = clickUntil, until <= input.now {
-            clickUntil = nil
-            overrideSceneName = nil
-            input.clickUntil = nil
+        let now = Date()
+        var force = force
+
+        let running = ClaudeApp.isRunning
+        if running != claudeRunning {
+            claudeRunning = running
+            force = true
         }
-        var scene = sceneResolver.resolve(input)
-        if input.clickUntil != nil, let name = overrideSceneName, let manual = SceneResolver.manualScene(name) {
-            scene = manual
+        let slot = RhythmPicker.slot(now, config: ConfigStore.shared.config)
+        if slot != lastSlot {
+            // 离开下午就把「已醒」状态收回去，第二天 13 点重新犯困。
+            if slot != .afternoon { afternoonAwake = false }
+            lastSlot = slot
+            force = true
+        }
+
+        var input = SceneInput(
+            now: now, tempC: currentTempC, role: currentRole,
+            building: building, config: ConfigStore.shared.config
+        )
+        input.claudeRunning = claudeRunning
+        input.awakeUntil = awakeUntil
+        input.afternoonAwake = afternoonAwake
+        restingScene = sceneResolver.resolve(input)
+
+        // 点击/测试只覆盖一轮：到期即清掉，回到当时的待机场景。
+        var scene = restingScene
+        if let until = clickUntil, until > now, let clicked = overrideScene {
+            scene = clicked
+        } else {
+            clickUntil = nil
+            overrideScene = nil
         }
         if force || scene.key != currentSceneKey {
             currentSceneKey = scene.key
@@ -170,23 +220,48 @@ final class ClawdViewController: NSViewController {
         }
     }
 
-    /// 设置窗口的测试按钮：强制播放某个场景一轮。
-    func playOverride(_ scene: String, seconds: TimeInterval) {
-        overrideSceneName = scene
-        clickUntil = Date().addingTimeInterval(seconds)
+    /// 菜单或设置窗口的测试按钮：强制播放某个场景一轮。
+    func playOverride(_ scene: String, seconds: TimeInterval? = nil) {
+        guard let target = SceneResolver.manualScene(scene) else { return }
+        play(target, seconds: seconds)
+    }
+
+    func play(_ scene: ClawdScene, seconds: TimeInterval? = nil) {
+        overrideScene = scene
+        clickUntil = Date().addingTimeInterval(seconds ?? sceneDuration(scene))
         tick(force: true)
     }
 
+    private func sceneDuration(_ scene: ClawdScene) -> TimeInterval {
+        guard let meta = SpriteState.frames[scene.key] else { return 2.4 }
+        return Double(meta.count * meta.ms) / 1000.0 + 0.15
+    }
+
+    /// 单击 Clawd：按系统时间决定播什么。
+    /// 上午咖啡/招手，周末欢呼三选一，午饭招手/披萨/汉堡/炒饭；
+    /// 下午犯困时先揉眼睛再清醒；睡帽状态被点也会揉眼睛醒过来。
     func handleClick() {
-        // 单击：播放一轮选中的场景（默认猫）；滚动窗口内连按交给原有互动。
-        if let name = ConfigStore.shared.config.clickScene,
-           SceneResolver.manualScene(name) != nil {
-            playOverride(name, seconds: 1.5)
+        let now = Date()
+        let config = ConfigStore.shared.config
+        let slot = RhythmPicker.slot(now, config: config)
+
+        if restingScene == .sleep, slot != .afternoon {
+            play(.rub)
+            awakeUntil = now.addingTimeInterval(300)
             return
         }
-        let needsInput = lastState["needsInput"] as? Bool ?? false
-        let blockedTask = lastState["blockedTask"] as? String
-        ClickHandler.shared.handle(needsInput: needsInput, blockedTask: blockedTask, vc: self)
+        if slot == .afternoon {
+            if !afternoonAwake && restingScene == .sleepy {
+                play(.rub)
+                afternoonAwake = true
+                return
+            }
+            play(.wave)
+            return
+        }
+        if let scene = RhythmPicker.clickChoices(slot).randomElement() {
+            play(scene)
+        }
     }
 
     // MARK: - 渲染
@@ -195,9 +270,11 @@ final class ClawdViewController: NSViewController {
         switch scene {
         case .band(let role):
             webView.loadHTMLString(htmlFrame(svg: svg(for: role)), baseURL: nil)
-        case .idle:
-            webView.loadHTMLString(htmlFrame(svg: svg(for: "idle")), baseURL: nil)
-        case .hot, .code, .coffee, .cat:
+        case .sleep:
+            // 睡帽版画在 80x64 的 SVG 里，缩小到和 72x52 雪碧图的体型一致。
+            webView.loadHTMLString(htmlFrame(svg: svg(for: "sleeper"), scale: 0.7), baseURL: nil)
+        case .idle, .hot, .code, .coffee, .cat, .wave, .cheer, .think,
+             .pizza, .burger, .rice, .rub, .sleepy:
             webView.loadHTMLString(scenePlayerHTML(name: scene.key), baseURL: nil)
         }
         // 调试：CLAWD_SNAPSHOT=/path 时把当前画面存成 PNG（每个场景名一个文件）。
@@ -216,7 +293,7 @@ final class ClawdViewController: NSViewController {
         }
     }
 
-    private func htmlFrame(svg: String) -> String {
+    private func htmlFrame(svg: String, scale: CGFloat = 0.92) -> String {
         let needsInput = lastState["needsInput"] as? Bool ?? false
         let pulse = needsInput ? "animation: pulse 0.8s ease-in-out infinite;" : ""
         return """
@@ -224,7 +301,7 @@ final class ClawdViewController: NSViewController {
         html, body { width:100%; height:100%; margin:0; background:transparent; overflow:hidden; }
         #container { width:100%; height:100%; display:flex; align-items:center; justify-content:center; \(pulse) }
         @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }
-        svg { width:92%; height:auto; image-rendering:pixelated; }
+        svg { width:\(Int(scale * 100))%; height:auto; image-rendering:pixelated; }
         </style></head><body><div id="container">\(svg)</div></body></html>
         """
     }
@@ -305,6 +382,32 @@ final class ClawdViewController: NSViewController {
             return url
         }
         return nil
+    }
+
+    /// 调试/验收：依次播放每个场景，等渲染完成后截图。
+    func cycleScenes(into dir: URL, then done: @escaping () -> Void) {
+        let scenes = ["wave", "cheer", "think", "pizza", "burger", "rice",
+                      "rub", "sleepy", "idle", "coffee", "hot", "code", "cat", "sleep"]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var index = 0
+        func next() {
+            guard index < scenes.count else { done(); return }
+            let name = scenes[index]
+            index += 1
+            playOverride(name, seconds: 30)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                guard let self else { return }
+                self.webView.takeSnapshot(with: nil) { image, _ in
+                    if let image, let tiff = image.tiffRepresentation,
+                       let rep = NSBitmapImageRep(data: tiff),
+                       let png = rep.representation(using: .png, properties: [:]) {
+                        try? png.write(to: dir.appendingPathComponent("cycle-\(name).png"), options: .atomic)
+                    }
+                    next()
+                }
+            }
+        }
+        next()
     }
 
     func animateBounce() {

@@ -73,11 +73,46 @@ struct ClawdConfig: Codable, Equatable {
         var visible = true
         var scale = 3.0
     }
+    /// 睡眠模式：Claude 桌面端没打开、也没有任务在跑时，显示戴睡帽睡觉的 Clawd。
+    struct SleepMode: Codable, Equatable {
+        var enabled = true
+    }
+    /// 全天作息：早上、午饭、下午三个点击时段，以及下午犯困状态。
+    struct Rhythm: Codable, Equatable {
+        var enabled = true
+        var morningStart = "06:00"
+        var morningEnd = "12:00"
+        var lunchStart = "12:00"
+        var lunchEnd = "13:00"
+        var afternoonStart = "13:00"
+        var afternoonEnd = "17:00"
 
-    var version = 1
+        init() {}
+
+        enum CodingKeys: String, CodingKey {
+            case enabled, morningStart, morningEnd, lunchStart, lunchEnd,
+                 afternoonStart, afternoonEnd
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let d = Rhythm()
+            enabled = (try? c.decodeIfPresent(Bool.self, forKey: .enabled)) ?? d.enabled
+            morningStart = (try? c.decodeIfPresent(String.self, forKey: .morningStart)) ?? d.morningStart
+            morningEnd = (try? c.decodeIfPresent(String.self, forKey: .morningEnd)) ?? d.morningEnd
+            lunchStart = (try? c.decodeIfPresent(String.self, forKey: .lunchStart)) ?? d.lunchStart
+            lunchEnd = (try? c.decodeIfPresent(String.self, forKey: .lunchEnd)) ?? d.lunchEnd
+            afternoonStart = (try? c.decodeIfPresent(String.self, forKey: .afternoonStart)) ?? d.afternoonStart
+            afternoonEnd = (try? c.decodeIfPresent(String.self, forKey: .afternoonEnd)) ?? d.afternoonEnd
+        }
+    }
+
+    var version = 2
     var bandMode = false
     var bandPriority = false
     var clickScene: String? = "cat"
+    var sleepMode = SleepMode()
+    var rhythm = Rhythm()
     var coffee = SceneToggle(enabled: true, start: "06:00", end: "12:00")
     var cat = SceneToggle(enabled: true, start: "21:00", end: "06:00")
     var code = SceneToggle()
@@ -100,6 +135,8 @@ struct ClawdConfig: Codable, Equatable {
         bandMode = (try? c.decode(Bool.self, forKey: .bandMode)) ?? d.bandMode
         bandPriority = (try? c.decode(Bool.self, forKey: .bandPriority)) ?? d.bandPriority
         clickScene = (try? c.decodeIfPresent(String.self, forKey: .clickScene)) ?? d.clickScene
+        sleepMode = (try? c.decode(SleepMode.self, forKey: .sleepMode)) ?? d.sleepMode
+        rhythm = (try? c.decode(Rhythm.self, forKey: .rhythm)) ?? d.rhythm
         coffee = (try? c.decode(SceneToggle.self, forKey: .coffee)) ?? d.coffee
         cat = (try? c.decode(SceneToggle.self, forKey: .cat)) ?? d.cat
         code = (try? c.decode(SceneToggle.self, forKey: .code)) ?? d.code

@@ -6,7 +6,11 @@ import math
 from PIL import Image
 
 W, H = 72, 52
-FRAME_MS = {"hot": 110, "code": 110, "coffee": 120, "cat": 120}
+FRAME_MS = {
+    "hot": 110, "code": 110, "coffee": 120, "cat": 120,
+    "wave": 140, "cheer": 110, "think": 180, "sleepy": 200, "idle": 250,
+    "pizza": 130, "burger": 130, "rice": 130, "rub": 120,
+}
 
 # ---------------------------------------------------------------- palette
 BG = "#191919"
@@ -50,6 +54,34 @@ TEAL_HI = "#D6FFF6"
 CODE_STR = "#D8B86A"
 LAPTOP = "#2A2A2A"
 LAPTOP_HI = "#3A3A3A"
+
+# 表情 / 对话气泡
+BUBBLE = "#F6EFE3"
+BUBBLE_SH = "#D8CAB6"
+QINK = "#4A3B33"
+SPARK = "#F6D36B"
+SPARK_DIM = "#B08E45"
+BLUSH = "#E3826A"
+
+# 食物：披萨
+CRUST = "#D9A24E"
+CRUST_DK = "#A8722F"
+CHEESE = "#F2C14E"
+SAUCE = "#C1543C"
+PEPPER = "#A8402F"
+# 食物：汉堡
+BUN = "#E2A85C"
+BUN_HI = "#F0C384"
+BUN_DK = "#B87A3A"
+LETTUCE = "#7FB069"
+PATTY = "#7A4A34"
+# 食物：炒饭
+BOWL = "#EAD8BA"
+BOWL_SH = "#C7AA86"
+RICE = "#F4EAD7"
+RICE_SH = "#D9CBB3"
+SCALLION = "#6FA05A"
+CRUMB = "#C98F52"
 
 
 def hex2rgb(h):
@@ -124,6 +156,21 @@ def eyes_draw(cv, x, y, mode, blink=False):
         cv.rect(rx, ey + 1, 2, 1, EYE)
         cv.set(lx, ey, EYE)
         cv.set(rx + 1, ey, EYE)
+        return
+    if mode == "half":
+        # 上眼皮压下来，只露一条 2px 高的惺忪眼缝
+        cv.rect(lx, ey + 1, 2, 2, EYE)
+        cv.rect(rx, ey + 1, 2, 2, EYE)
+        return
+    if mode == "up":
+        # 眼珠上移，看向右上方
+        cv.rect(lx + 1, ey, 2, 2, EYE)
+        cv.rect(rx + 1, ey, 2, 2, EYE)
+        return
+    if mode == "dazed":
+        # 困到失焦：瞳孔缩成两点，位置略低
+        cv.rect(lx, ey + 2, 2, 2, EYE)
+        cv.rect(rx, ey + 2, 2, 2, EYE)
         return
     cv.rect(lx, ey, 2, 3, EYE)
     cv.rect(rx, ey, 2, 3, EYE)
@@ -291,45 +338,52 @@ def draw_cat(cv, x, y, frame, blink=False):
 
 
 def draw_laptop(cv, x, y, frame):
-    sw, sh = 22, 10
-    # glow + screen
+    """18x7 屏幕 + 宽键盘，位置比旧版更低更小，给头和上半身留空间。"""
+    sw, sh = 18, 7
+    # 屏幕外框与冷光
     cv.rect(x - 1, y - 1, sw + 2, sh + 2, "#243833")
     cv.rect(x, y, sw, sh, TEAL_BG)
-    lines = [(2, 8, 0), (4, 14, 2), (6, 10, 0), (8, 16, 3)]
+    lines = [(1, 9, 0), (2, 13, 2), (4, 9, 0), (5, 15, 3)]
     for idx, (ly, lw, indent) in enumerate(lines):
         bright = (idx + frame // 2) % 4 == 0
         c = TEAL_HI if bright else (TEAL if idx % 2 == 0 else TEAL_DIM)
-        cv.rect(x + 1 + indent, y + ly, lw - indent, 1, c)
+        cv.rect(x + 1 + indent, y + ly, lw, 1, c)
         if idx == 1:
-            cv.rect(x + 1 + indent + 3, y + ly, max(2, lw - 9), 1, CODE_STR)
+            cv.rect(x + 4 + indent, y + ly, 4, 1, CODE_STR)
     if frame % 2 == 0:
-        cv.rect(x + 18, y + 8, 2, 1, TEAL_HI)
-    # base + keys
-    cv.rect(x - 3, y + sh, sw + 6, 3, LAPTOP_HI)
+        cv.rect(x + sw - 3, y + sh - 2, 2, 1, TEAL_HI)
+    # 键盘底座：贴着地面，盖住腿
+    cv.rect(x - 3, y + sh, sw + 6, 4, LAPTOP_HI)
     cv.hline(x - 2, y + sh, sw + 4, "#4A4A4A")
     for kx in range(1, sw + 3, 3):
         cv.set(x - 3 + kx, y + sh + 1, "#4A4A4A")
     for kx in range(2, sw + 2, 4):
         cv.set(x - 3 + kx, y + sh + 2, "#333333")
-    cv.hline(x - 3, y + sh + 2, sw + 6, LAPTOP)
+    cv.hline(x - 3, y + sh + 3, sw + 6, LAPTOP)
 
 
-def draw_typing_arms(cv, x, y, frame):
+def draw_typing_back(cv, x, y, frame):
+    """肩膀和前臂画在笔记本后面。"""
+    body, shade = BODY, BODY_SH
+    cv.rect(x - 4, y + 5, 4, 4, body)
+    cv.hline(x - 4, y + 8, 4, shade)
+    cv.rect(x - 3, y + 9, 4, 4, body)
+    cv.hline(x - 3, y + 12, 4, shade)
+    cv.rect(x + BW, y + 5, 4, 4, body)
+    cv.hline(x + BW, y + 8, 4, shade)
+    cv.rect(x + BW - 1, y + 9, 4, 4, body)
+    cv.hline(x + BW - 1, y + 12, 4, shade)
+
+
+def draw_typing_hands(cv, x, y, frame):
+    """手画在笔记本前面，落在键盘上，交替敲击。"""
     body, shade = BODY, BODY_SH
     ldy = 0 if frame % 2 == 0 else 1
     rdy = 1 - ldy
-    # left: shoulder, forearm, tapping hand
-    cv.rect(x - 4, y + 5, 4, 7, body)
-    cv.rect(x - 3, y + 12, 4, 2, body)
-    cv.rect(x - 2, y + 14, 4, 2 + ldy, body)
-    cv.hline(x - 4, y + 11, 4, shade)
-    cv.hline(x - 2, y + 14 + ldy, 4, shade)
-    # right
-    cv.rect(x + BW, y + 5, 4, 7, body)
-    cv.rect(x + BW - 1, y + 12, 4, 2, body)
-    cv.rect(x + BW - 1, y + 14, 4, 2 + rdy, body)
-    cv.hline(x + BW, y + 11, 4, shade)
-    cv.hline(x + BW - 1, y + 14 + rdy, 4, shade)
+    cv.rect(x - 1, y + 14 + ldy, 4, 2, body)
+    cv.hline(x - 1, y + 15 + ldy, 4, shade)
+    cv.rect(x + BW - 3, y + 14 + rdy, 4, 2, body)
+    cv.hline(x + BW - 3, y + 15 + rdy, 4, shade)
 
 
 def draw_mug(cv, x, y, bg):
@@ -416,14 +470,15 @@ def scene_hot(i, n=10, bg=BG):
 
 def scene_code(i, n=8, bg=BG):
     cv = Cv(bg)
-    shadow(cv, 34, GROUND + 1, 34, "#111111" if bg else "#141414")
-    clawd(cv, 22, 28, eyes="normal", blink=(i == 5), with_arms=False)
-    draw_laptop(cv, 25, 35, i)
-    draw_typing_arms(cv, 22, 28, i)
+    shadow(cv, 36, GROUND + 1, 34, "#111111" if bg else "#141414")
+    clawd(cv, 26, 28, eyes="normal", blink=(i == 5), with_arms=False)
+    draw_typing_back(cv, 26, 28, i)
+    draw_laptop(cv, 27, 37, i)
+    draw_typing_hands(cv, 26, 28, i)
     if 2 <= i <= 4:
-        gy = 29 - (i - 2)
-        cv.set(48, gy, TEAL_HI); cv.set(47, gy + 1, TEAL); cv.set(48, gy + 2, TEAL_HI)
-        cv.set(52, gy, TEAL_HI); cv.set(53, gy + 1, TEAL); cv.set(52, gy + 2, TEAL_HI)
+        gy = 30 - (i - 2)
+        cv.set(50, gy, TEAL_HI); cv.set(49, gy + 1, TEAL); cv.set(50, gy + 2, TEAL_HI)
+        cv.set(54, gy, TEAL_HI); cv.set(55, gy + 1, TEAL); cv.set(54, gy + 2, TEAL_HI)
     return cv.img(bg)
 
 
@@ -482,11 +537,310 @@ def scene_cat(i, n=12, bg=NIGHT_BG):
     return cv.img(bg)
 
 
+# ---------------------------------------------------------------- new scenes
+GROUND_SH = "#111111"
+
+
+def ground(cv, bg, w=36):
+    shadow(cv, 36, GROUND + 1, w, GROUND_SH if bg else "#141414")
+
+
+def draw_z(cv, x, y, c):
+    rows = ["1111", "..1.", ".1..", "1...", "1111"]
+    for yy, row in enumerate(rows):
+        for xx, ch in enumerate(row):
+            if ch == "1":
+                cv.set(x + xx, y + yy, c)
+
+
+def draw_spark(cv, x, y, c=SPARK):
+    cv.set(x, y, c)
+    cv.set(x - 1, y, c); cv.set(x + 1, y, c)
+    cv.set(x, y - 1, c); cv.set(x, y + 1, c)
+
+
+def draw_bubble(cv, x, y, dart=0):
+    """18x15 的思考气泡，dart 让里面的问号上下浮动。"""
+    cv.rect(x + 1, y, 16, 1, BUBBLE)
+    cv.rect(x, y + 1, 18, 13, BUBBLE)
+    cv.rect(x + 1, y + 14, 16, 1, BUBBLE)
+    # 右下角做一点厚度，避免像贴纸
+    cv.hline(x + 2, y + 15, 14, BUBBLE_SH)
+    cv.vline(x + 18, y + 2, 12, BUBBLE_SH)
+    cv.set(x + 1, y + 14, BUBBLE_SH)
+    # 问号 5x7
+    qx, qy = x + 6, y + 4 + dart
+    for px, py in ((1, 0), (2, 0), (3, 0), (0, 1), (4, 1), (4, 2), (4, 3),
+                   (3, 4), (2, 5), (2, 6)):
+        cv.set(qx + px, qy + py, QINK)
+    # 小尾巴：两颗逐渐缩小的气泡
+    cv.rect(x - 3, y + 15, 3, 3, BUBBLE)
+    cv.set(x - 2, y + 18, BUBBLE)
+    cv.set(x - 1, y + 18, BUBBLE)
+    cv.set(x - 1, y + 15, BUBBLE_SH)
+    cv.set(x - 3, y + 17, BUBBLE_SH)
+
+
+def draw_pizza(cv, x, y, bite=0, bg=BG):
+    # 10x10 的三角披萨，尖端朝下
+    for row in range(10):
+        w = 10 - row
+        xx = x + row // 2
+        for cix in range(w):
+            cv.set(xx + cix, y + row, CHEESE)
+        cv.set(xx, y + row, CRUST_DK)
+        cv.set(xx + w - 1, y + row, CRUST_DK)
+    cv.hline(x, y, 10, CRUST)
+    cv.hline(x, y + 1, 8, SAUCE)
+    for px, py in ((3, 2), (5, 4), (2, 5)):
+        cv.rect(x + px, y + py, 2, 2, PEPPER)
+    if bite:
+        food_bite(cv, x + 1, y + 2 + bite, bite + 1, bg)
+
+
+def draw_burger(cv, x, y, bite=0, bg=BG):
+    # 12x9
+    cv.rect(x + 3, y, 6, 1, BUN_HI)
+    cv.rect(x + 1, y + 1, 10, 1, BUN_HI)
+    cv.rect(x, y + 2, 12, 1, BUN)
+    cv.hline(x + 1, y + 1, 10, BUN)
+    for sx in (3, 8):
+        cv.set(x + sx, y + 1, BUN_HI)
+    cv.hline(x, y + 3, 12, LETTUCE)
+    cv.set(x + 1, y + 4, LETTUCE)
+    cv.set(x + 10, y + 4, LETTUCE)
+    cv.hline(x, y + 4, 12, CHEESE)
+    cv.set(x + 2, y + 5, CHEESE)
+    cv.rect(x, y + 5, 12, 2, PATTY)
+    cv.hline(x, y + 6, 12, "#623A28")
+    cv.rect(x, y + 7, 12, 1, BUN)
+    cv.rect(x + 1, y + 8, 10, 1, BUN_DK)
+    if bite:
+        food_bite(cv, x + 1, y + 3 + bite, bite + 1, bg)
+
+
+def draw_rice_bowl(cv, x, y, bite=0, bg=BG):
+    # 14x8：上半碗炒饭，下半碗
+    cv.rect(x + 2, y, 10, 1, RICE)
+    cv.rect(x + 1, y + 1, 12, 2, RICE)
+    for rx, ry in ((4, 1), (8, 2), (10, 1), (5, 2)):
+        cv.set(x + rx, y + ry, RICE_SH)
+    for sx in (3, 7, 11):
+        cv.set(x + sx, y, SCALLION)
+    cv.set(x + 6, y + 1, SCALLION)
+    cv.rect(x, y + 3, 14, 3, BOWL)
+    cv.hline(x, y + 3, 14, BOWL_SH)
+    cv.hline(x + 1, y + 5, 12, BOWL_SH)
+    cv.vline(x, y + 4, 1, BOWL_SH)
+    cv.vline(x + 13, y + 4, 1, BOWL_SH)
+    cv.rect(x + 4, y + 6, 6, 1, BOWL_SH)
+    cv.rect(x + 5, y + 7, 4, 1, BOWL_SH)
+    if bite:
+        food_bite(cv, x + 1, y + 1 + bite, bite, bg)
+
+
+def food_bite(cv, cx, cy, r, bg):
+    for yy in range(cy - r, cy + r + 1):
+        for xx in range(cx - r, cx + r + 1):
+            if (xx - cx) ** 2 + (yy - cy) ** 2 <= r * r + 1:
+                cv.set(xx, yy, bg)
+
+
+def side_arm(cv, x, y, bob=0):
+    """身体左侧放下去的短手臂（4x4，和官方一样是短方块）。"""
+    cv.rect(x - 4, y + 5 + bob, 4, 4, BODY)
+    cv.hline(x - 4, y + 8 + bob, 4, BODY_SH)
+
+
+def arm_nub(cv, x, y, side, dy=5, dx=0, h=4, bg=None, notch=False):
+    """侧面短手臂：不拉长，只整体上移/左右摆动。"""
+    ax = x - 4 + dx if side < 0 else x + BW + dx
+    ay = y + dy
+    cv.rect(ax, ay, 4, h, BODY)
+    cv.hline(ax, ay + h - 1, 4, BODY_SH)
+    if notch and bg is not None:
+        cv.set(ax + 1, ay, bg)
+        cv.set(ax + 3, ay, bg)
+    return ax
+
+
+def clawd_stretch(cv, x, y, eyes="normal", blink=False, stretch=0, legs=5):
+    """身体纵向拉伸（+1/+2）或挤压（-1），脚底位置由调用方对齐地面。"""
+    bh = BH + stretch
+    cv.rect(x, y, BW, bh, BODY)
+    cv.hline(x + 1, y + bh - 1, BW - 2, BODY_SH)
+    for lx in (1, 6, 11, 16):
+        cv.rect(x + lx, y + bh, 3, legs, BODY)
+        cv.hline(x + lx, y + bh + legs - 1, 3, BODY_SH)
+    eyes_draw(cv, x, y, eyes, blink)
+
+
+def scene_wave(i, n=6, bg=BG):
+    cv = Cv(bg)
+    ground(cv, bg)
+    stretch = [0, 1, 2, 2, 2, 0][i]
+    y = 28 - stretch
+    eyes = "happy" if 2 <= i <= 4 else "normal"
+    clawd_stretch(cv, 26, y, eyes=eyes, blink=(i == 5), stretch=stretch)
+    arm_nub(cv, 26, y, -1, dy=5)
+    if i in (2, 3, 4):
+        # 短手臂抬到脸侧，左右摆两格，身体同时向上拉伸
+        dx = 1 if i == 2 else (0 if i == 3 else -1)
+        arm_nub(cv, 26, y, +1, dy=0, dx=dx, bg=bg, notch=True)
+        if i == 3:
+            draw_heart(cv, 53, 22, HEART)
+        if i == 4:
+            draw_spark(cv, 42, 21)
+    else:
+        arm_nub(cv, 26, y, +1, dy=5)
+    return cv.img(bg)
+
+
+def scene_cheer(i, n=8, bg=BG):
+    cv = Cv(bg)
+    hop, stretch, legs = [
+        (0, 0, 5), (-3, 1, 5), (-6, 2, 4), (-9, 2, 4),
+        (-9, 2, 4), (-6, 1, 4), (-3, 0, 5), (2, -1, 4),
+    ][i]
+    y = 28 + hop
+    air = hop < 0
+    eyes = "happy" if air else "normal"
+    clawd_stretch(cv, 26, y, eyes=eyes, stretch=stretch, legs=legs)
+    dy = 1 if air else 5
+    arm_nub(cv, 26, y, -1, dy=dy, bg=bg, notch=air)
+    arm_nub(cv, 26, y, +1, dy=dy, bg=bg, notch=air)
+    if air:
+        draw_spark(cv, 14, 24, SPARK if i % 2 else SPARK_DIM)
+        draw_spark(cv, 58, 21, SPARK if i % 2 == 0 else SPARK_DIM)
+        draw_spark(cv, 11, 36, SPARK_DIM if i % 2 else SPARK)
+        draw_spark(cv, 61, 34, SPARK_DIM if i % 2 == 0 else SPARK)
+        cv.set(20, 15 + (i % 3), HEART)
+        cv.set(52, 14 + (i % 2), CRUST)
+        cv.set(48, 18, LETTUCE)
+        cv.set(24, 19, SWEAT)
+    return cv.img(bg)
+
+
+def scene_think(i, n=6, bg=BG):
+    cv = Cv(bg)
+    ground(cv, bg, 34)
+    bob = 0 if i in (1, 2) else 1
+    clawd_stretch(cv, 26, 28, eyes="up", blink=(i == 4))
+    arm_nub(cv, 26, 28, -1, dy=5)
+    arm_nub(cv, 26, 28, +1, dy=4)
+    # 下巴上的小手，只露出手背，不画长前臂
+    hx = 41 if i in (1, 2) else 42
+    cv.rect(hx, 39 + bob, 4, 3, BODY_DK)
+    cv.rect(hx + 1, 40 + bob, 2, 1, BODY_SH)
+    # 眉毛
+    cv.hline(30, 30, 2, BODY_DK)
+    cv.hline(40, 30 + (1 if i in (1, 2) else 0), 2, BODY_DK)
+    draw_bubble(cv, 48, 3, dart=-1 if i in (0, 3) else (1 if i in (2, 5) else 0))
+    return cv.img(bg)
+
+
+def scene_eat(i, n=8, bg=BG, kind="pizza", food=None):
+    cv = Cv(bg)
+    ground(cv, bg, 34)
+    bob = 1 if i in (3, 4) else 0
+    stretch = 1 if i in (3, 4) else 0
+    y = 28 - stretch + bob
+    clawd_stretch(cv, 26, y, eyes="happy", stretch=stretch)
+    side_arm(cv, 26, y)
+    arm_nub(cv, 26, y, +1, dy=5)
+    bite = 0 if i < 2 else (1 if i < 4 else (2 if i < 6 else 3))
+    fx, fy = 48, 33 + bob
+    if food == "pizza":
+        draw_pizza(cv, fx, fy, bite, bg)
+    elif food == "burger":
+        draw_burger(cv, fx - 1, fy + 1, bite, bg)
+    else:
+        draw_rice_bowl(cv, fx - 1, fy + 2, bite, bg)
+        draw_steam(cv, fx + 5, fy + 1, i, 5)
+    # 扶着食物的小手
+    cv.rect(47, 41 + bob, 4, 2, BODY_SH)
+    cv.set(47, 41 + bob, BODY)
+    cv.set(50, 41 + bob, BODY)
+    if bite and i % 2 == 0:
+        cv.set(45, 42 + (i % 3), CRUMB)
+        cv.set(43, 44, CRUMB)
+    if bite >= 2:
+        cv.set(44, 31 + bob, BLUSH)
+    return cv.img(bg)
+
+
+def scene_pizza(i, n=8, bg=BG):
+    return scene_eat(i, n, bg, "pizza", "pizza")
+
+
+def scene_burger(i, n=8, bg=BG):
+    return scene_eat(i, n, bg, "burger", "burger")
+
+
+def scene_rice(i, n=8, bg=BG):
+    return scene_eat(i, n, bg, "rice", "rice")
+
+
+def scene_rub(i, n=6, bg=BG):
+    cv = Cv(bg)
+    ground(cv, bg, 34)
+    stretch = 1 if i in (2, 3) else 0
+    y = 28 - stretch
+    clawd_stretch(cv, 26, y, eyes="closed", stretch=stretch)
+    arm_nub(cv, 26, y, -1, dy=4)
+    arm_nub(cv, 26, y, +1, dy=4)
+    # 两只小手直接按在眼睛上，小范围画圈
+    off = [(0, 0), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0)][i % 6]
+    dx, dy = off
+    for hx in (28 + dx, 37 - dx):
+        hy = y + 3 + dy
+        cv.rect(hx, hy, 4, 4, BODY_DK)
+        cv.rect(hx + 1, hy + 1, 2, 2, BODY_SH)
+    if i in (2, 3):
+        cv.set(35, 28, SPARK)
+        cv.set(37, 27, SPARK_DIM)
+    return cv.img(bg)
+
+
+def scene_sleepy(i, n=8, bg=BG):
+    cv = Cv(bg)
+    ground(cv, bg, 34)
+    droop = [0, 0, 1, 1, 2, 2, 1, 0][i]
+    stretch = -1 if droop == 2 else 0
+    y = 28 - stretch + droop
+    mode = "half" if i < 5 else ("closed" if i < 7 else "dazed")
+    clawd_stretch(cv, 26, y, eyes=mode, stretch=stretch)
+    side_arm(cv, 26, y)
+    arm_nub(cv, 26, y, +1, dy=5)
+    for k in range(3):
+        ph = (i + k * 2) % 8
+        if ph < 6:
+            draw_z(cv, 50 + ph, 27 - ph, STEAM_HI if ph < 4 else STEAM)
+    return cv.img(bg)
+
+
+def scene_idle(i, n=4, bg=BG):
+    cv = Cv(bg)
+    ground(cv, bg, 34)
+    bob = 1 if i in (1, 2) else 0
+    clawd(cv, 26, 28, blink=(i == 3), bob=bob)
+    return cv.img(bg)
+
+
 SCENES = {
     "hot": (scene_hot, 10),
     "code": (scene_code, 8),
     "coffee": (scene_coffee, 8),
     "cat": (scene_cat, 12),
+    "wave": (scene_wave, 6),
+    "cheer": (scene_cheer, 8),
+    "think": (scene_think, 6),
+    "pizza": (scene_pizza, 8),
+    "burger": (scene_burger, 8),
+    "rice": (scene_rice, 8),
+    "rub": (scene_rub, 6),
+    "sleepy": (scene_sleepy, 8),
+    "idle": (scene_idle, 4),
 }
 
 

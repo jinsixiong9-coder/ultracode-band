@@ -93,3 +93,4 @@ export function bannerSvg(width) {
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" shape-rendering="crispEdges"><style>${css}</style>${body}</svg>`
 }
+

@@ -1,6 +1,7 @@
 /* Clawd pixel animations — CSS sprite sheet player
    Usage: <div class="clawd clawd--hot" style="--clawd-scale: 4"></div>
-   Scenes: hot | code | coffee | cat
+   Scenes: hot | code | coffee | cat | wave | cheer | think |
+           pizza | burger | rice | rub | sleepy | idle
    Each sheet frame is 72x52 art px; --clawd-scale is the pixel size multiplier.
 */
 
@@ -27,34 +28,52 @@
 
 .clawd--hot {
   --clawd-n: 10; --clawd-ms: 110;
-  background-image: url("../sprites/clawd-hot.png");
+  background-image: url("./assets/clawd-hot.png");
 }
 .clawd--code {
   --clawd-n: 8; --clawd-ms: 110;
-  background-image: url("../sprites/clawd-code.png");
+  background-image: url("./assets/clawd-code.png");
 }
 .clawd--coffee {
   --clawd-n: 8; --clawd-ms: 120;
-  background-image: url("../sprites/clawd-coffee.png");
+  background-image: url("./assets/clawd-coffee.png");
 }
 .clawd--cat {
   --clawd-n: 12; --clawd-ms: 120;
-  background-image: url("../sprites/clawd-cat.png");
+  background-image: url("./assets/clawd-cat.png");
 }
+.clawd--wave   { --clawd-n: 6; --clawd-ms: 140; background-image: url("./assets/clawd-wave.png"); }
+.clawd--cheer  { --clawd-n: 8; --clawd-ms: 110; background-image: url("./assets/clawd-cheer.png"); }
+.clawd--think  { --clawd-n: 6; --clawd-ms: 180; background-image: url("./assets/clawd-think.png"); }
+.clawd--pizza  { --clawd-n: 8; --clawd-ms: 130; background-image: url("./assets/clawd-pizza.png"); }
+.clawd--burger { --clawd-n: 8; --clawd-ms: 130; background-image: url("./assets/clawd-burger.png"); }
+.clawd--rice   { --clawd-n: 8; --clawd-ms: 130; background-image: url("./assets/clawd-rice.png"); }
+.clawd--rub    { --clawd-n: 6; --clawd-ms: 120; background-image: url("./assets/clawd-rub.png"); }
+.clawd--sleepy { --clawd-n: 8; --clawd-ms: 200; background-image: url("./assets/clawd-sleepy.png"); }
+.clawd--idle   { --clawd-n: 4; --clawd-ms: 250; background-image: url("./assets/clawd-idle.png"); }
 
 /* transparent sheets — same animations, no baked background */
-.clawd--transparent.clawd--hot    { background-image: url("../sprites/clawd-hot-transparent.png"); }
-.clawd--transparent.clawd--code   { background-image: url("../sprites/clawd-code-transparent.png"); }
-.clawd--transparent.clawd--coffee { background-image: url("../sprites/clawd-coffee-transparent.png"); }
-.clawd--transparent.clawd--cat    { background-image: url("../sprites/clawd-cat-transparent.png"); }
+.clawd--transparent.clawd--hot    { background-image: url("./assets/clawd-hot-transparent.png"); }
+.clawd--transparent.clawd--code   { background-image: url("./assets/clawd-code-transparent.png"); }
+.clawd--transparent.clawd--coffee { background-image: url("./assets/clawd-coffee-transparent.png"); }
+.clawd--transparent.clawd--cat    { background-image: url("./assets/clawd-cat-transparent.png"); }
+.clawd--transparent.clawd--wave   { background-image: url("./assets/clawd-wave-transparent.png"); }
+.clawd--transparent.clawd--cheer  { background-image: url("./assets/clawd-cheer-transparent.png"); }
+.clawd--transparent.clawd--think  { background-image: url("./assets/clawd-think-transparent.png"); }
+.clawd--transparent.clawd--pizza  { background-image: url("./assets/clawd-pizza-transparent.png"); }
+.clawd--transparent.clawd--burger { background-image: url("./assets/clawd-burger-transparent.png"); }
+.clawd--transparent.clawd--rice   { background-image: url("./assets/clawd-rice-transparent.png"); }
+.clawd--transparent.clawd--rub    { background-image: url("./assets/clawd-rub-transparent.png"); }
+.clawd--transparent.clawd--sleepy { background-image: url("./assets/clawd-sleepy-transparent.png"); }
+.clawd--transparent.clawd--idle   { background-image: url("./assets/clawd-idle-transparent.png"); }
 
 /* static base pose */
 .clawd--static {
   --clawd-n: 1;
   animation: none;
-  background-image: url("../sprites/clawd.png");
+  background-image: url("./assets/clawd.png");
 }
-.clawd--static.clawd--transparent { background-image: url("../sprites/clawd-transparent.png"); }
+.clawd--static.clawd--transparent { background-image: url("./assets/clawd-transparent.png"); }
 
 /* paused / accessible */
 .clawd[data-paused="true"] { animation-play-state: paused; }

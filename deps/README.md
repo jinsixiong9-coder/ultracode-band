@@ -4,11 +4,10 @@
 
 | 依赖 | 谁需要 | 版本 | 检查 | 安装 |
 | --- | --- | --- | --- | --- |
-| macOS | 桌面浮窗 | 仅验证 Apple Silicon / macOS 26.6 | `sw_vers` | — |
+| macOS | 全部 | 12+ | `sw_vers` | — |
 | Xcode Command Line Tools | 编译 Swift 浮窗 | 任意较新版 | `xcrun --find swiftc` | `xcode-select --install` |
 | Node.js | 浮窗渲染乐手 SVG、跑测试 | 18+ | `node --version` | `brew install node` |
 | Python 3 + Pillow | 只有重新生成动画素材时需要 | 3.9+ | `python3 -c "import PIL"` | `python3 -m pip install --user pillow` |
-| Python 3 | 本地插件同步脚本 | 3.9+ | `python3 --version` | `brew install python` |
 
 ## 为什么没有 node_modules
 

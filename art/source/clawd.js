@@ -1,7 +1,8 @@
 /* <clawd-anim scene="hot" scale="4" transparent paused> — Clawd pixel sprite player.
    Requires clawd.css. No framework, no shadow DOM, works as a custom element or plain JS. */
 (() => {
-  const SCENES = ["hot", "code", "coffee", "cat"];
+  const SCENES = ["hot", "code", "coffee", "cat", "wave", "cheer", "think",
+    "pizza", "burger", "rice", "rub", "sleepy", "idle"];
 
   class ClawdAnim extends HTMLElement {
     static get observedAttributes() {

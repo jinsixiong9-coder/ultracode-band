@@ -57,7 +57,7 @@ test('macOS launcher replaces a stale widget, starts only once and displays the 
   const home = mkdtempSync(join(tmpdir(), 'band-widget-'))
   const widget = join(home, 'plugin copy', 'desktop-widget'), exe = join(widget, 'ClawdWidget')
   const state = join(home, '.claude', 'ultracode-band', 'state.json'), png = join(home, 'frame.png')
-  const env = { ...process.env, HOME: home, CLAWD_SNAPSHOT: png }
+  const env = { ...process.env, HOME: home, CLAWD_SNAPSHOT: png, CLAWD_CLAUDE_RUNNING: '0' }
   const run = promisify(execFile)
   const launch = async () => (await run(join(widget, 'launch.sh'), [], { env, encoding: 'utf8', timeout: 60_000 })).stdout
   const pids = () => {
@@ -74,8 +74,9 @@ test('macOS launcher replaces a stale widget, starts only once and displays the 
   cpSync(join(root, 'desktop-widget', 'assets'), join(widget, 'assets'), { recursive: true })
   mkdirSync(join(home, '.claude', 'ultracode-band'), { recursive: true })
   writeFileSync(join(home, '.claude', 'ultracode-band', 'config.json'), JSON.stringify({
-    version: 1, bandMode: true, cat: { enabled: false }, coffee: { enabled: false },
+    version: 2, bandMode: true, cat: { enabled: false }, coffee: { enabled: false },
     hot: { enabled: false }, code: { enabled: false },
+    sleepMode: { enabled: true }, rhythm: { enabled: false },
   }))
   cpSync(join(root, 'hooks', 'art'), join(dirname(widget), 'hooks', 'art'), { recursive: true })
 
