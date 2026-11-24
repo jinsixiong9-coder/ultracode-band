@@ -1,1 +1,1 @@
-{ "name": "ultracode-band", "version": "0.2.0", "description": "Ultracode pixel-grid banner with a guitar-playing Clawd, and a Clawd band (keys, drums, tuner, ...) for subagents", "types": "./types/index.d.ts" }
+{ "name": "ultracode-band", "version": "0.3.0", "description": "Headless Claude Code companion plugin that writes Clawd band state for the macOS desktop widget; no in-app banner or panels", "types": "./types/index.d.ts" }

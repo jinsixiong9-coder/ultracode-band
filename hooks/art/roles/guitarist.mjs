@@ -1,6 +1,5 @@
 // Guitarist: the Ultracode Clawd, strumming a dark guitar with a lavender
-// pickguard. The drawing is shared with the Ultracode banner (banner.mjs
-// imports guitarClawd), so the band's guitarist is the banner's Clawd.
+// pickguard.
 import { sprite } from '../pixel.mjs'
 import { BODY, EYES_OPEN, EYES_CLOSED } from '../clawd.mjs'
 
