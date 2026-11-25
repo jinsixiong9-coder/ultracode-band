@@ -73,7 +73,8 @@ claude plugin install ultracode-band@ultracode-band
 open dist/ClawdWidget.app
 ```
 
-仓库不附带已编译的 App；本地构建采用 ad-hoc 签名，未经 Apple 公证。桌面运行仅在 Apple Silicon / macOS 26.6 上验证。
+不想自己编译的话，直接下载已打包的 App：[Releases · ClawdWidget-0.3.1.zip](https://github.com/jinsixiong9-coder/ultracode-band/releases/latest)。
+仓库源码里不附带二进制；App 采用 ad-hoc 签名，未经 Apple 公证，首次打开若被拦可用 `xattr -dr com.apple.quarantine ClawdWidget.app`。桌面运行仅在 Apple Silicon / macOS 26.6 上验证。
 
 配置保存在 `~/.claude/ultracode-band/config.json`，状态仍由 hook 写入同目录的 `state.json`（新增 `building` 字段）。
 
