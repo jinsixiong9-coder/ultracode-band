@@ -32,11 +32,13 @@ export type ConductorRole =
 declare module 'claude-code' {
   interface PluginState {
     'ultracode-band': {
+      active: boolean
       musicians: Musician[]
       conductorRole: ConductorRole
       needsInput: boolean
       blockedTask: string | null
       building: boolean
+      lastPlanStep: number
     }
   }
 }

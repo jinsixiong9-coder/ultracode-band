@@ -3,10 +3,10 @@ import type { Register } from 'claude-code'
 
 import type { Musician, ConductorRole } from '../types'
 // @ts-ignore plain-JS art modules
-import { ROLES } from './art/roles/index.mjs'
+import { stageSvg } from './art/stage.mjs'
+// @ts-ignore plain-JS art modules
+import { ROLES, roleSvg } from './art/roles/index.mjs'
 
-// 插件只负责一件事：把 Claude Code 正在做什么写进状态文件，供桌面挂件读取。
-// 不在输入框、工具行或侧边面板里画任何东西。
 const musicians = atom({ plugin: 'ultracode-band', key: 'musicians' } as const, [] as Musician[])
 const conductorRole = atom({ plugin: 'ultracode-band', key: 'conductorRole' } as const, 'idle' as ConductorRole)
 const needsInput = atom({ plugin: 'ultracode-band', key: 'needsInput' } as const, false)
@@ -93,15 +93,29 @@ const inferRole = (e: any): ConductorRole => {
   return 'vocalist'
 }
 
+const stageCache = new Map<string, string>()
+const stage = (list: Musician[], key: string): string => {
+  const sig = key + '|' + list.map(m => `${m.id}:${m.role}:${m.done ? 1 : 0}:${m.label}`).join(',')
+  let s = stageCache.get(sig)
+  if (!s) {
+    s = stageSvg(list, key) as string
+    if (stageCache.size > 200) stageCache.clear()
+    stageCache.set(sig, s)
+  }
+  return s
+}
+
 const KEEP = 80 // musicians remembered across the session (oldest dropped)
 const ROLE_COUNT: number = ROLES.length
+const lastPlanStep = atom({ plugin: 'ultracode-band', key: 'lastPlanStep' } as const, -1)
 
 export const register: Register = on => {
-  // 0. 你一发消息 Clawd 就醒来当主唱（还有子智能体在跑时保持指挥）。
+  // 0. 你一发消息 Clawd 就醒来当主唱；每条新消息重置计划进度
   on('prompt.submit', async ($, e, next) => {
     if (!e.command && !e.isMeta) {
       const list = await read($, musicians)
       const stillPlaying = list.some(m => !m.done)
+      await update($, lastPlanStep, () => -1)
       if (!stillPlaying) await setRole($, 'vocalist')
     }
     return next(e)
@@ -182,4 +196,84 @@ export const register: Register = on => {
     }
     return next(e)
   })
+
+  // 4. Workflow / Agent rows: the subagents as a Clawd band under the row.
+  on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    const tool = e.props.tool
+    if (tool !== 'Workflow' && tool !== 'Agent') return next(e)
+    const row = await next(e)
+    if (e.surface === 'terminal') return row
+    const id = e.props.tool_use_id
+    const list = (await read($, musicians)).filter(m => m.group === id)
+    if (list.length === 0) return row
+    const { Box, Svg } = $.ui.resolve(e)
+    const names = list.map(m => ROLES[m.role % ROLE_COUNT].zh).join('、')
+    return (
+      <Box flexDirection="column" gap={1}>
+        {row}
+        <Svg source={stage(list, id)} alt={`Clawd 乐队：${names}`} isInteractive />
+      </Box>
+    )
+  })
+
+  // 5. Pane: 指挥 Clawd 和子智能体详情列表 — 始终可见
+  on('ui.render', { component: 'Pane' }, async ($, e, next) => {
+    if (e.requestId !== 'ultracode-band') return next(e)
+    const { Box, Text } = $.ui.resolve(e)
+    const role = await read($, conductorRole)
+    const list = await read($, musicians)
+    const playing = list.filter(m => !m.done)
+
+    const musician = ROLES.find((r: { name: string }) => r.name === role)
+    const roleText = role === 'conductor' ? '指挥' : musician?.zh ?? '待机'
+    const Svg = e.surface === 'desktop' ? $.ui.resolve(e).Svg : undefined
+
+    return (
+      <Box flexDirection="column" gap={2} padding={2}>
+        <Text bold>Clawd 乐团</Text>
+        {Svg && musician && <Svg source={roleSvg(musician, 'pane')} alt={roleText} width={80} height={64} isInteractive />}
+        <Text color="secondary">{roleText} · {playing.length > 0 ? `${playing.length} 位乐手演奏中` : role !== 'idle' ? '独奏中' : '休息中'}</Text>
+        {list.length > 0 && (
+          <Box flexDirection="column" gap={1} marginTop={2}>
+            <Text bold>乐手列表</Text>
+            {list.map(m => (
+              <Box key={m.id} flexDirection="column" gap={0} padding={1}>
+                <Text>{ROLES[m.role % ROLE_COUNT].zh} {m.done ? '✓' : '♪'}</Text>
+                <Text color="secondary">{m.label}</Text>
+                {m.currentOp && <Text color="tertiary">{m.currentOp}</Text>}
+              </Box>
+            ))}
+          </Box>
+        )}
+      </Box>
+    )
+  })
+
+  // 6. 任务步骤完成提示：在 update_plan 工具行下方显示
+  on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    if (e.props.tool !== 'mcp__ccd_turn__update_plan') return next(e)
+    const row = await next(e)
+    const output = e.props.output
+    if (output && typeof output === 'object' && 'items' in output) {
+      const items = (output as any).items as any[]
+      const completedCount = items.filter((item: any) => item.status === 'completed').length
+      const last = await read($, lastPlanStep)
+      if (completedCount > (last || 0) && completedCount > 0) {
+        await update($, lastPlanStep, () => completedCount)
+        const justDone = items.filter((item: any) => item.status === 'completed')[completedCount - 1]
+        if (justDone && e.surface === 'desktop') {
+          const { Box, Text } = $.ui.resolve(e)
+          return (
+            <Box flexDirection="column" gap={1}>
+              {row}
+              <Box padding={1}>
+                <Text color="success">✓ 已完成：{justDone.content}（进度 {completedCount}/{items.length}）</Text>
+              </Box>
+            </Box>
+          )
+        }
+      }
+    }
+    return row
+  }).catch(($, e, next) => next(e))
 }
