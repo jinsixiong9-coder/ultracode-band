@@ -84,6 +84,19 @@ r = SceneResolver()
 check(at(10, 0, role: "guitarist", temp: 60, mut: { $0.bandMode = true; $0.bandPriority = true }) == "band:guitarist",
       "未过热时 bandPriority 乐队优先")
 
+// 乐队模式打开后，构建/写代码场景由乐手角色接管（bandPriority 开）
+r = SceneResolver()
+check(at(10, 0, role: "guitarist", building: true, mut: { $0.bandMode = true }) == "code",
+      "乐队优先关：构建时仍显示写代码")
+r = SceneResolver()
+check(at(10, 0, role: "guitarist", building: true,
+          mut: { $0.bandMode = true; $0.bandPriority = true }) == "band:guitarist",
+      "乐队优先开：构建时显示吉他手，不再显示写代码")
+r = SceneResolver()
+check(at(10, 0, role: "idle", building: true,
+          mut: { $0.bandMode = true; $0.bandPriority = true }) == "code",
+      "没有乐手在干活时仍显示写代码")
+
 // 点击覆盖
 r = SceneResolver()
 var clickInput = SceneInput(now: date(10, 0), tempC: 40, role: "idle", building: false, config: cfg,

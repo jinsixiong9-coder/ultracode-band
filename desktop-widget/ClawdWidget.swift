@@ -84,7 +84,9 @@ final class ClawdViewController: NSViewController {
     private var assetDir: URL!
     private var pngCache: [String: String] = [:]
     private var sceneHTML: [String: String] = [:]
-    private var lastGoodSvg: String = ""
+    /// 每个角色各自记住最近一次渲染成功的 SVG；渲染失败只影响该角色，
+    /// 不会把别的角色（比如睡帽 Clawd）顶到乐队的位置上。
+    private var lastGoodSvg: [String: String] = [:]
     private var configObserverToken: NSObjectProtocol?
 
     override func loadView() {
@@ -317,21 +319,24 @@ final class ClawdViewController: NSViewController {
         process.environment = env
         let pipe = Pipe()
         process.standardOutput = pipe
-        var content = lastGoodSvg
+        var content = lastGoodSvg[role] ?? ""
         do {
             try process.run()
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
             if process.terminationStatus == 0, let out = String(data: data, encoding: .utf8), out.hasPrefix("<svg") {
                 content = out
+            } else {
+                fputs("render-role.mjs \(role): exit \(process.terminationStatus)\n", stderr)
             }
         } catch {
             fputs("render-role.mjs \(role): \(error)\n", stderr)
         }
         if content.hasPrefix("<svg") {
-            lastGoodSvg = content
+            lastGoodSvg[role] = content
             sceneHTML["svg:\(role)"] = content
         }
+        // 从来没成功过：留空（透明），而不是借用上一个角色的画。
         return content
     }
 

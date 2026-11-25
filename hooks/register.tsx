@@ -224,7 +224,8 @@ export const register: Register = on => {
     const list = await read($, musicians)
     const playing = list.filter(m => !m.done)
 
-    const musician = ROLES.find((r: { name: string }) => r.name === role)
+    // 指挥没有单独的画：和桌面浮窗一样用主唱的角色画。
+    const musician = ROLES.find((r: { name: string }) => r.name === (role === 'conductor' ? 'vocalist' : role))
     const roleText = role === 'conductor' ? '指挥' : musician?.zh ?? '待机'
     const Svg = e.surface === 'desktop' ? $.ui.resolve(e).Svg : undefined
 
