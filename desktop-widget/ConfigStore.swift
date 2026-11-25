@@ -12,6 +12,8 @@ enum ClawdPaths {
 }
 
 let clawdConfigChanged = Notification.Name("com.ultracode.band.configChanged")
+/// 再启动一个 App 时，让已经在跑的实例把挂件/设置窗口唤出来。
+let clawdShowWidget = Notification.Name("com.ultracode.band.showWidget")
 
 struct TimeWindow: Equatable {
     var enabled = true
