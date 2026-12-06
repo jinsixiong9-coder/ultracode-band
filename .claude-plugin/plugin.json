@@ -1,1 +1,6 @@
-{ "name": "ultracode-band", "version": "0.3.1", "description": "Clawd band companion: writes live musician state for the macOS desktop widget and draws the subagent band on Workflow/Agent rows and in the Clawd 乐团 pane", "types": "./types/index.d.ts" }
+{
+  "name": "ultracode-band",
+  "version": "0.4.0",
+  "description": "Clawd band companion: writes live musician state for the macOS desktop widget and draws the subagent band on Workflow/Agent rows and in the Clawd 乐团 pane",
+  "types": "./types/index.d.ts"
+}

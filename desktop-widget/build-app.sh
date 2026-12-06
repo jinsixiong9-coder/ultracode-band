@@ -9,6 +9,10 @@ sources=(main.swift ClawdWidget.swift WidgetShortcut.swift ConfigStore.swift Sce
          SettingsWindow.swift Avoidance.swift DodgeLogic.swift)
 command -v swiftc >/dev/null || { echo '找不到 swiftc，请先安装 Xcode 命令行工具。' >&2; exit 1; }
 
+# 版本号以插件清单为准，避免 App 与插件版本对不上。
+version=$(python3 -c "import json;print(json.load(open('$PWD/../.claude-plugin/plugin.json'))['version'])")
+build_num=$(date +%Y%m%d)
+
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/clawd" "$app/Contents/hooks"
 swiftc -O "${sources[@]}" -o "$app/Contents/MacOS/ClawdWidget"
@@ -27,8 +31,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>com.ultracode.band.widget</string>
   <key>CFBundleExecutable</key><string>ClawdWidget</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.2.0</string>
-  <key>CFBundleVersion</key><string>2</string>
+  <key>CFBundleShortVersionString</key><string>${version}</string>
+  <key>CFBundleVersion</key><string>${build_num}</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
